@@ -7,9 +7,9 @@ It serves as a **"wall-hitting" (mock discussion)** partner to anticipate concer
 ---
 
 ## 1. How to Trigger
-To prevent accidental activation, this skill is designed for manual, explicit execution via slash commands. 
+To prevent accidental activation, this skill runs only when you invoke it with its slash command.
 
-Invoke the skill by typing `/persona-mimic-trainer` followed by your request in the chat:
+Type the command followed by your request in the chat (`/handlename-persona-mimic-trainer:persona-mimic-trainer` when installed as a plugin):
 
 ```bash
 /persona-mimic-trainer [instructions]
@@ -41,9 +41,9 @@ To uncover subconscious decision-making biases, the agent conducts a brief **3 t
 *   *Example Question:* “If you had to make a binary choice between launching a feature 3 weeks earlier with manual verification or delaying it for integration tests, which would you choose? Why?”
 
 ### Step 3: Synthesis & Portable Markdown Creation
-Based on the text analysis and interview answers, the agent generates a structured, portable Markdown file (e.g., `agents/satou.md`) independent of the skill directory.
+Based on the text analysis and interview answers, the agent generates a structured, portable Markdown file (e.g., `.claude/agents/satou.md`) independent of the skill directory.
 
-The generated profile contains:
+The generated profile starts with the frontmatter (`name`, `description`) that Claude Code needs to load it as a sub-agent, and contains:
 1. **Core Values & Philosophy**: Vision, beliefs, and high-level principles.
 2. **Decision-Making Matrix**: Quantitative scores (1-10) on key axes (Speed vs. Quality, Risk Tolerance, Data-driven vs. Intuition, Standardization vs. Flexibility) and Common Red Flags.
 3. **Communication Style & Tone**: Pronouns, sentence structures, signature vocabulary, and overall vibe.
@@ -55,9 +55,11 @@ Once the profile is created, a live roleplaying session begins inside the chat.
 1. Present a real dilemma (e.g., *"We want to migrate from Rails to Go for performance"*).
 2. The agent responds by embodying the stakeholder's exact biases, catchphrases, and tone.
 3. Provide feedback: *"Satou-san would actually be much more cautious about database migrations. Make sure he demands rollback plans."*
-4. The agent automatically rewrites the portable profile (`agents/satou.md`) to incorporate this feedback.
+4. The agent automatically rewrites the portable profile (`.claude/agents/satou.md`) to incorporate this feedback.
 
 ---
 
 ## 3. Standalone Sub-agent Usage
-To deploy your trained persona sub-agent, simply copy the copy-pasteable prompt inside the **"5. Sub-agent System Prompt"** section of the generated markdown file. You can load it into any AI interface, custom tool configuration, or a `.claudecoderc` sub-agent definition.
+In Claude Code, a profile saved under `.claude/agents/` (project) or `~/.claude/agents/` (all projects) is available as a sub-agent as it is.
+
+For any other AI interface, copy the prompt inside the **"5. Sub-agent System Prompt"** section of the generated Markdown file.

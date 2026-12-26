@@ -1,6 +1,6 @@
 ---
 name: multirepo
-description: Investigate or edit multiple local git repositories in parallel. Fires when a message contains a `multirepo: <repo1>, <repo2>, ...` declaration. The main session acts as an orchestrator: it assigns one dedicated sub-agent (multirepo-worker) per repo, handles dispatch and result aggregation only, and never touches code itself. Worktrees are created for edits only; commits and PRs are left to other skills.
+description: 'Investigate or edit multiple local git repositories in parallel, one sub-agent per repository. Use when a message contains a `multirepo: <repo1>, <repo2>, ...` declaration. The main session only dispatches and aggregates; worktrees are created for edits, and commits and PRs are left to other skills.'
 argument-hint: "<repo1>, <repo2>, ... <instruction>"
 ---
 
@@ -74,10 +74,12 @@ Before dispatch, check each repo with `git -C <repo> --no-pager branch --list <b
 ### Worktree creation (edit only)
 
 ```bash
-git -C "$repo" worktree add ".git/worktrees/multirepo-${slug}" -b "$branch"
+root="$(git -C "$repo" rev-parse --show-toplevel)"
+worktree="${root}-multirepo-${slug}"
+git -C "$root" worktree add "$worktree" -b "$branch"
 ```
 
-- Working directory: `<repo>/.git/worktrees/multirepo-<slug>`
+- Working directory: `<repo>-multirepo-<slug>`, next to the repository. Never place it under `.git/worktrees/`: git keeps its own metadata for the worktree there, and the two would mix.
 - Branch: `multirepo/<slug>`
 
 For investigate, no worktree is created; work is read-only on the current branch.
@@ -150,8 +152,12 @@ Per the S-all rule, a single `failed` marks the whole task as failed.
 | ~/src/foo  | done   | multirepo/auth-v2-20260507-163000   | updated 3 |
 | ~/src/bar  | done   | multirepo/auth-v2-20260507-163000   | updated 2 |
 
-Each worktree still holds its diff. Run commits and PR creation with a separate
-skill (e.g. `github-resource-access`).
+Worktrees:
+- ~/src/foo-multirepo-auth-v2-20260507-163000
+- ~/src/bar-multirepo-auth-v2-20260507-163000
+
+Each worktree still holds its diff. Run commits and PR creation with separate
+skills (e.g. `commit-it`, `create-pr`).
 ```
 
 ### One or more failed
@@ -175,7 +181,7 @@ Partial completion is not success. Choose one:
 
 | Item | Delegated to / note |
 |------|---------------------|
-| Commits, push, PR creation | a separate skill such as `github-resource-access` |
+| Commits, push, PR creation | separate skills such as `commit-it` and `create-pr` |
 | GitHub issue sync | a separate skill |
 | Agent teams | not used (this skill is 1 repo = 1 sub-agent) |
 | Reset keyword | not needed (re-declare to overwrite; ends with the session) |
@@ -187,7 +193,7 @@ Partial completion is not success. Choose one:
 | Symptom | Cause and fix |
 |---------|---------------|
 | Skill does not fire | Description-based auto-detection depends on model inference. Placing `multirepo:` at the start of the message raises the hit rate. |
-| Accumulated worktrees | Not removed automatically. Clean up with `git worktree prune` and `git worktree remove <path>`. |
+| Accumulated worktrees | Not removed automatically. After committing the changes, clean up with `git -C <repo> worktree remove <path>`. To discard uncommitted changes, add `--force` once the user confirms. |
 | Error on dirty working tree | Commit or stash before an edit (no auto-stash). |
 | Sub-agent won't cancel | Known limitation. F-fast is a best-effort soft stop. |
 

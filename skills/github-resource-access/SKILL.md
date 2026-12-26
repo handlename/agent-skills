@@ -55,7 +55,7 @@ If any of these thoughts occur to you, **stop** — do not run the write. Propos
 
 ## Exceptions
 
-When a skill's **explicit purpose is a write operation**, that write is authorized as part of running the skill — no separate confirmation is needed. Examples in this repository:
+When a skill's **explicit purpose is a write operation**, running that skill counts as the explicit instruction for that write. It does not replace the approval step the skill itself defines: when the skill says to show a draft and wait for approval, do so. Examples in this repository:
 
 - `create-pr` — creating a pull request.
 - `plan-to-issue` — creating an issue, posting a comment, or creating or editing a plan issue artifact.

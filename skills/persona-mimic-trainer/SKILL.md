@@ -1,6 +1,7 @@
 ---
 name: persona-mimic-trainer
 description: Train and iteratively refine a custom sub-agent that mimics a specific person's decision-making criteria, cognitive biases, and communication style for mock wall-hitting (pre-communication verification).
+disable-model-invocation: true
 ---
 
 # Persona Mimic Trainer
@@ -18,7 +19,7 @@ This skill automates the creation of these personas through an active interview 
 ## Instructions
 
 ### Phase 1: Planning and Ingestion
-1. **Identify the Target Persona**: Ask the user who the target person is, their role, and the desired filename/path for the independent sub-agent definition file (e.g., `agents/tarot-sato.md` or `skills/persona-mimic-trainer/personas/sato.md`).
+1. **Identify the Target Persona**: Ask the user who the target person is, their role, and the desired filename/path for the independent sub-agent definition file (default: `.claude/agents/<persona-name>.md` in the project, or `~/.claude/agents/<persona-name>.md` for all projects, where Claude Code loads it as a sub-agent).
 2. **Access External Data**:
    - Ask the user if they have any written materials (Slack export files, blog posts, books, SNS posts, or public URLs).
    - If URLs are provided, use browser/URL-reading tools to fetch and analyze the content.
@@ -38,9 +39,14 @@ Translate all gathered insights into a structured, independent Markdown file. Th
 Write the output to the path specified by the user.
 
 #### Required Markdown Structure:
-The generated file MUST follow this template:
+The generated file MUST follow this template. Claude Code needs the frontmatter (`name` in lowercase letters and hyphens, and `description`) to load the file as a sub-agent, and uses everything below it as the system prompt.
 
 ```markdown
+---
+name: [persona-name]
+description: "Mock discussion partner that mimics [Name] ([Role / Title]). Use when the user wants to test a proposal against the likely reaction of [Name]."
+---
+
 # Persona: [Target Person's Name]
 *Role:* [Role / Title]
 *Description:* A custom sub-agent mimicking [Name]'s decision-making criteria, values, and communication style.
@@ -84,6 +90,6 @@ To ensure the persona is accurate, you must run a live simulation.
 
 Before declaring the sub-agent ready:
 - [ ] The independent sub-agent definition file is saved at the user's requested path.
-- [ ] The file contains all sections specified in the template.
+- [ ] The file starts with the `name` and `description` frontmatter and contains all sections specified in the template.
 - [ ] The simulated responses have been tested and approved by the target person.
 - [ ] No placeholder values (e.g., `[TBD]`, `[Insert Here]`) remain in the output file.

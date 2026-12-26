@@ -72,8 +72,8 @@ for _, u := range users {
 **Good** — captures *Why not*, the non-obvious constraint the code cannot show:
 
 ```go
-// Retry only on 5xx: the upstream returns 429 for permanent quota
-// errors, so retrying those would just burn the quota further.
+// Retry only on 5xx: the upstream returns 429 for permanent quota errors,
+// so retrying those would just burn the quota further.
 if resp.StatusCode >= 500 {
     return retry()
 }

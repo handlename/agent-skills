@@ -17,9 +17,9 @@ tagpr is a GitHub Actions tool that:
 
 ## Prerequisites
 
-**GH_PAT (Personal Access Token)**: tagpr requires a GitHub Personal Access Token with `repo` and `workflow` permissions to push tags and trigger subsequent workflows. Create a PAT and add it as a repository secret named `GH_PAT`.
+**Token**: the workflow's own `GITHUB_TOKEN` is enough when everything after the tag runs in the tagpr workflow. Enable **Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests**.
 
-Why not `GITHUB_TOKEN`? The default token cannot trigger other workflows when pushing tags, which is required for release workflows.
+A GitHub App token (or a personal access token) is needed only when the tag must start a separate workflow, because events created with `GITHUB_TOKEN` do not start other workflows. See [references/workflow-templates.md](references/workflow-templates.md#choosing-the-token).
 
 ## Setup Workflow
 
@@ -29,14 +29,12 @@ Why not `GITHUB_TOKEN`? The default token cannot trigger other workflows when pu
    - **Other projects** → Follow "Standard workflow" below
 
 2. **Standard workflow**:
-   1. Create GH_PAT and add as repository secret
-   2. Create `.tagpr` configuration file
-   3. Create GitHub Actions workflow file
+   1. Create `.tagpr` configuration file
+   2. Create GitHub Actions workflow file from the basic template
 
 3. **TypeScript/Node.js workflow**:
-   1. Create GH_PAT and add as repository secret
-   2. Create `.tagpr` configuration file with `versionFile` and `command`
-   3. Create GitHub Actions workflow with asset upload
+   1. Create `.tagpr` configuration file with `versionFile`
+   2. Create GitHub Actions workflow from the asset-upload or npm template
 
 ## Configuration Files
 
@@ -50,17 +48,12 @@ Create `.tagpr` file at the repository root.
     releaseBranch = main
     versionFile = -
     vPrefix = true
-    release = draft
+    release = true
 ```
 
-**Go project with version.go:**
-```gitconfig
-[tagpr]
-    releaseBranch = main
-    versionFile = version.go
-    vPrefix = true
-    release = draft
-```
+For a project that keeps its version in a file, set `versionFile` to it (e.g. `versionFile = version.go`).
+
+Use `release = draft` only when a later step attaches assets and publishes the release, as in the asset-upload template and the GoReleaser setup. Without such a step the release stays a draft.
 
 **TypeScript/Node.js project (e.g., Obsidian plugin):**
 ```gitconfig
@@ -72,7 +65,6 @@ Create `.tagpr` file at the repository root.
     release = draft
     majorLabels = major
     minorLabels = minor
-    command = npm run build
 ```
 
 #### Configuration Options
@@ -82,11 +74,12 @@ Create `.tagpr` file at the repository root.
 | `releaseBranch` | Target branch for releases | `main` |
 | `versionFile` | File(s) containing semantic version. Use `-` for git tags only. Multiple files can be comma-separated | - |
 | `vPrefix` | Whether tags include `v` prefix (e.g., `v1.2.3`) | `true` |
-| `release` | GitHub Release creation: `true`, `draft`, or `false`. Use `draft` for immutable releases | `true` |
+| `release` | GitHub Release creation: `true`, `draft`, or `false`. Use `draft` only when a later step publishes the release | `true` |
 | `changelog` | Enable/disable changelog updates | `true` |
-| `command` | Command to run before release (for build/file modifications) | - |
+| `command` | Command that changes files for the release PR, run inside the tagpr step. Install what it needs before that step | - |
 | `majorLabels` | Custom labels for major version increment | `major` |
 | `minorLabels` | Custom labels for minor version increment | `minor` |
+| `postVersionCommand` | Command to run after the version files are updated | - |
 | `commitPrefix` | Customize commit message prefix | `[tagpr]` |
 
 ### GitHub Actions Workflow
@@ -106,12 +99,11 @@ tagpr determines the next version using:
    - `minor` → Minor version bump
    - No label → Patch version bump
 
-2. **Manual override**: Edit the version file or apply labels to the tagpr PR
+2. **Manual override**: On the release PR that tagpr creates, edit the version file, or add the `tagpr:major` / `tagpr:minor` label
 
 ### Release Labels (authoritative)
 
-When suggesting or applying labels, use tagpr's built-in default label names
-**exactly as written below**. Do not invent prefixed variants.
+On an **ordinary PR**, use tagpr's built-in default label names **exactly as written below**.
 
 | Version bump | Label to apply |
 |--------------|----------------|
@@ -119,12 +111,12 @@ When suggesting or applying labels, use tagpr's built-in default label names
 | Minor        | `minor`        |
 | Patch / fix  | *(no label)*   |
 
-> ⚠️ Do **not** suggest or create `tagpr:major` / `tagpr:minor`. These are not
-> tagpr's defaults (`defaultMajorLabels = "major"`, `defaultMinorLabels =
-> "minor"` in tagpr's `config.go`), so a PR labeled that way is ignored and
-> falls back to a patch bump. Only diverge from `major` / `minor` if you have
-> explicitly set `majorLabels` / `minorLabels` in `.tagpr`; then apply the
-> exact names you configured there.
+> ⚠️ Do **not** put `tagpr:major` / `tagpr:minor` on an ordinary PR. tagpr's
+> defaults are `major` / `minor`, so a PR labeled that way is ignored and falls
+> back to a patch bump. If `.tagpr` sets `majorLabels` / `minorLabels`, apply the
+> exact names configured there.
+
+The prefixed `tagpr:major` / `tagpr:minor` belong only to the **release PR**: tagpr adds them there itself from the merged PRs' labels, and you can add one by hand to change the proposed version.
 
 ## Verification Steps
 
@@ -133,4 +125,4 @@ After setup, verify by:
 1. Push a commit to the release branch
 2. Check that tagpr creates a release PR
 3. Merge the release PR
-4. Verify that a tag and GitHub Release are created
+4. Verify that a tag and a **published** (not draft) GitHub Release are created

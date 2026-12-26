@@ -17,9 +17,13 @@ Every `SKILL.md` file MUST start with a syntactically valid YAML frontmatter:
 ```yaml
 ---
 name: <kebab-case-name>
-description: <clear-1-sentence-actionable-description-starting-with-action-verb>
+description: <what-the-skill-does-and-when-to-use-it>
 ---
 ```
+
+- `name`: lowercase letters, digits, and hyphens only, identical to the directory name.
+- `description`: state what the skill does and when to use it, with trigger phrases where they help. Put the key use case first and stay within 1024 characters; aim for about 300, because Claude Code drops descriptions when the combined listing grows too long.
+- Quote the description when it contains `: `, which is otherwise invalid YAML and makes `gh skill install` fail.
 
 ### Prompt Design Guidelines
 - Write highly actionable, clear, and context-aware instructions.
@@ -42,4 +46,6 @@ Before completing any task that adds or modifies a skill, you MUST run this vali
 - [ ] All code block examples have syntax highlighting specified (e.g., `python`, `bash`, `yaml`).
 - [ ] The skill has its `handlename-<skill-name>` entry in `.claude-plugin/marketplace.json`, with `dependencies` for the skills it invokes.
 - [ ] The version of every plugin entry in `.claude-plugin/marketplace.json` is bumped per Semantic Versioning and identical.
+- [ ] `README.md` lists the skill, with the skills it depends on.
 - [ ] `claude plugin validate .` passes.
+- [ ] `gh skill publish --dry-run .` reports no errors (it checks the `SKILL.md` frontmatter, which `claude plugin validate` does not).
