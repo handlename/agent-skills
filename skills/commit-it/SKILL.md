@@ -2,8 +2,7 @@
 name: commit-it
 description: Commit changes following the Conventional Commits specification, verifying test passage first. Supports both git and Jujutsu (jj) repositories.
 compatibility: Requires git or Jujutsu (jj).
-metadata:
-  argument-hint: "[commit-message] (optional)"
+argument-hint: "[commit-message] (optional)"
 ---
 
 # Commit Changes Skill
@@ -42,11 +41,11 @@ Execute the following tasks. If you determine that multiple tasks can proceed in
 
 ### jj (Jujutsu) repositories
 
-- Follow the `jujutsu` skill for all jj mechanics (describing, splitting, and refining commits). This skill owns only the Conventional Commits message policy described in the Guidelines below.
-- There is no staging area and no `jj commit`: the working copy is already a commit. Set the message on the working-copy commit with `jj desc -m "<message>"`, then start the next change with `jj new` when appropriate.
-- Verify that related tests pass before finalizing the described commit.
-- To split multiple change types, do NOT use interactive `jj split` (it hangs in agent environments). Move unrelated changes out with `jj restore` and describe them as separate commits, per the `jujutsu` skill.
-- The Conventional Commits message policy in this skill takes precedence over the default sentence-case message style described in the `jujutsu` skill.
+- There is no staging area: the working copy is already a commit (`@`). Verify that related tests pass, then finish it with `jj commit -m "<message>"`, which describes `@` and starts a new change on top.
+- To split multiple change types, name the files of each commit: `jj split -m "<message>" <paths>` moves those files into their own commit and leaves the rest in `@`. Repeat for each type, then finish the last one with `jj commit`.
+- Always pass `-m`, and pass paths to `jj split`: without them, an editor or a diff editor opens and hangs in agent environments. `jj split` cannot divide one file non-interactively; when a single file mixes types, commit it under the dominant type.
+- Never use `jj restore` to set changes aside: it discards them. If that happens, `jj undo` brings them back.
+- The Conventional Commits message policy in this skill takes precedence over the message style of any other jj skill.
 
 ---
 
@@ -70,7 +69,7 @@ Follow these guidelines at all times during task execution:
   - `perf:` A code change that improves performance
   - `test:` Adding missing tests or correcting existing tests
   - `chore:` Changes to the build process or auxiliary tools and libraries
-- Split commits if multiple types of changes are included (git: via staging; jj: via `jj restore`, per the `jujutsu` skill).
+- Split commits if multiple types of changes are included (git: via staging; jj: via `jj split -m "<message>" <paths>`).
 - If a commit message is specified in the arguments, prepend the appropriate prefix and use it.
 - If the argument is empty or not specified, analyze the changes and generate an appropriate message.
 - In the body of the commit message, include a summary of the user's instructions.
@@ -81,7 +80,7 @@ Follow these guidelines at all times during task execution:
 
 - Committing while tests are failing.
 - Using a commit message that does not conform to the Conventional Commits rules.
-- In jj repositories, using interactive commands that hang in agent environments (`jj split`, `jj squash -i`, `jj resolve`); use the non-interactive alternatives described in the `jujutsu` skill.
+- In jj repositories, using commands that open an interactive UI and hang in agent environments (`jj split` without paths and `-m`, `jj squash -i`, `jj resolve`).
 
 ---
 

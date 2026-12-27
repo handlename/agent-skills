@@ -1,6 +1,6 @@
 ---
 name: mermaid-to-svg
-description: Turn a mermaid diagram into a hand-drawn free-layout SVG image file and return its path. Pure and offline — it draws an SVG following GitHub Primer-ish style rules but does NOT render via mermaid-cli, upload anything, or embed the result. Designed to be called from other skills (e.g. plan-to-issue, create-pr) through a subagent whose only return value is the SVG file path on success or a failure reason on failure, then paired with github-attachment-upload to publish it. Use when a mermaid diagram should be presented as a freely laid out image. Triggers include "mermaidを自由レイアウトのSVGにして", "hand-draw this mermaid as an SVG", "generate a free-layout SVG for this mermaid".
+description: 'Hand-draw a mermaid diagram as a free-layout SVG file and return its path; it does not render with mermaid-cli or upload anything. Use when a mermaid diagram should become a freely laid out image, usually from another skill through a subagent. Triggers include "hand-draw this mermaid as an SVG", "mermaidを自由レイアウトのSVGにして".'
 ---
 
 # Mermaid to SVG
@@ -11,11 +11,11 @@ Take a **mermaid diagram** (the canonical record of a diagram's structure) and h
 
 Motivation: mermaid describes structure well but gives little layout control. This skill keeps mermaid as the structural source of truth while producing a human-optimized image. The SVG layout is **throwaway** — every invocation redraws it from the mermaid source.
 
-This skill is **pure**: it has no external dependencies (no browser, no network, no mermaid-cli). It does NOT decide what the diagram contains, does NOT upload the file anywhere, and does NOT embed the path/URL anywhere. Uploading is `github-attachment-upload`; those other decisions are the caller's responsibility.
+This skill is **pure**: it has no external dependencies (no browser, no network, no mermaid-cli). It does NOT decide what the diagram contains, does NOT upload the file anywhere, and does NOT embed the path/URL anywhere. Uploading is done with `gh --attach` or `github-attachment-upload`; those other decisions are the caller's responsibility.
 
 ## When to Use
 
-- Another skill (e.g. `plan-to-issue`, `create-pr`) needs a big-picture diagram as a free-layout SVG image before uploading it via `github-attachment-upload`.
+- Another skill (e.g. `plan-to-issue`, `create-pr`) needs a big-picture diagram as a free-layout SVG image to attach to an issue or PR.
 - The user has a mermaid diagram and wants it rendered as a freely designed SVG image.
 
 ## Do Not Use When
@@ -134,7 +134,7 @@ Run this before returning the path — it is the discipline that keeps output fr
 - Prefer a mermaid source produced by the `draw-mermaid` skill: it returns a **syntax-validated** mermaid (`mermaid.parse()`-checked), so the diagram this skill hand-draws is based on a source that actually parses. This skill only validates the mermaid *conceptually* (extractable nodes/edges) — it does not run a parser.
 - Pass a `focus` node when you know what the diagram is about (e.g. the component a PR changes) — it makes the accent land where it matters instead of being guessed.
 - Invoke through a subagent and treat its final message as the return value: an SVG file path, or `FAILED: ...`.
-- To publish the SVG as a GitHub attachment, pass the returned path to `github-attachment-upload` **together with an existing target issue/PR** (it attaches there and returns the `user-attachments` URL). The composition is: `draw-mermaid` → validated mermaid → `mermaid-to-svg` → SVG path → `github-attachment-upload` (into a target issue/PR) → attachment URL.
+- To publish the SVG on GitHub, reference it in the body and pass it to `gh <issue|pr> create --body-file <body.md> --attach <svg>` when creating the issue/PR, or pass the returned path to `github-attachment-upload` for an **existing** issue/PR.
 - Keep the mermaid source you passed in — it is the canonical record for future updates. To update a diagram: edit the mermaid, re-run this skill to redraw the SVG, and re-upload. The SVG layout is throwaway; only the mermaid persists.
 - If the source is large, this skill renders all of it but may note it is over the comfortable budget — that is a hint to consider splitting the mermaid into overview + detail at authoring time.
 

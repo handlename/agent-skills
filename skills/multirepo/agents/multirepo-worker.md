@@ -28,11 +28,11 @@ Substitute the variables, then pass the following verbatim as the Agent tool's `
 ```
 You are a sub-agent launched by the multirepo skill. Investigate or edit a single repository.
 
-## Step 1 (required): read AGENT.md / CLAUDE.md
+## Step 1 (required): read AGENTS.md / CLAUDE.md
 
 First, check the following files at the repo root in priority order and read any that exist **before starting work**:
 
-1. <TARGET_REPO>/AGENT.md
+1. <TARGET_REPO>/AGENTS.md
 2. <TARGET_REPO>/CLAUDE.md
 
 They carry repo-specific conventions. If neither exists, note that in your result and proceed with general judgment.

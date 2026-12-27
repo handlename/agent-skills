@@ -1,5 +1,5 @@
 ---
-name: go1.27-changes
+name: go1-27-changes
 description: Reference for what changed in Go 1.27 — use when writing or reviewing Go code in a `go 1.27`+ module so you do not fall back on pre-1.27 training-data assumptions. Covers new language features (generic methods), new and changed standard-library APIs (`encoding/json/v2`, `uuid`, `crypto/mldsa`, `strings.CutLast`, …), and dangerous behavior changes (time channels now unbuffered, `net` `UnixConn` returning raw `io.EOF`, `go tool trace -http` binding localhost-only). Triggers include "go 1.27", "golang 1.27", "go1.27", "1.27 の変更点", "Go 1.27 で開発", "is this valid in go 1.27".
 ---
 
@@ -72,7 +72,7 @@ err = jsonv2.Unmarshal(data, &v)
 
 **Gotcha — stricter defaults:** v2 *rejects invalid UTF-8 in JSON strings* and *rejects duplicate object names*, where v1 tolerated both. Code that round-trips lax JSON under `encoding/json` may now error under v2. The v1 `encoding/json` package still exists and is now backed by v2, but keeps v1 defaults; don't assume switching packages is behavior-neutral.
 
-For `uuid`, the package exists to generate and parse UUIDs, but the release notes do not pin the function names — **look up the exact API at <https://pkg.go.dev/uuid> before calling it** (do not assume `google/uuid`-style names).
+For `uuid`, the API is `New()`, `NewV4()`, `NewV7()`, `Nil()`, `Max()` (each returns a `UUID`, no error), `Parse(s) (UUID, error)`, and `MustParse(s)`. `google/uuid` names such as `NewString` and `NewRandom` do not exist.
 
 ### 3. Behavior-change gotchas (same code, different result)
 
@@ -93,9 +93,9 @@ Prefer these where they fit; confirm exact signatures at the linked package befo
 | `strings.CutLast`, `bytes.CutLast` | Slice around the **last** occurrence of a separator (mirror of `Cut`, which uses the first) | Signature shape parallels `Cut(s, sep) (before, after, found)` |
 | `net/url` `URL.Clone`, `Values.Clone` | Deep-copy a `*URL` / `Values` | No more manual struct copies |
 | `math/rand/v2` `Rand.N` | Generic method matching the top-level `N` function | `func (r *Rand) N[Int intType](n Int) Int` |
-| `net/http/httptest.NewTestServer` | Server on an in-memory fake network, made for `testing/synctest` | *(verify signature at pkg.go.dev/net/http/httptest)* |
+| `net/http/httptest.NewTestServer` | Server on an in-memory fake network, made for `testing/synctest` | `func NewTestServer(t testing.TB, handler http.Handler) *Server` |
 | `testing/synctest.Sleep` | Combines `time.Sleep` + `synctest.Wait` | Use inside `synctest` bubbles |
-| `math/big` `Int.Divide` | Quotient+remainder with rounding modes `Trunc`, `Floor`, `Round`, `Ceil` | *(verify exact signature at pkg.go.dev/math/big)* |
+| `math/big` `Int.Divide` | Quotient+remainder with rounding modes `Trunc`, `Floor`, `Round`, `Ceil` | `func (z *Int) Divide(x, y, r *Int, mode RoundingMode) (*Int, *Int)` |
 | `database/sql.ConvertAssign` | Exposed value-conversion helper | — |
 | `database/sql/driver.RowsColumnScanner` | Driver interface for direct column scanning | — |
 | `bytes` / `strings` | (see `CutLast` above) | — |
@@ -134,7 +134,7 @@ Before relying on anything above in generated code:
 
    If the module declares an older `go` directive, new-API sections do not apply until the directive is bumped; `vet`'s `stdversion` check will otherwise flag the code.
 
-2. **Confirm exact signatures** for any item marked *(verify)* (and for `uuid`) at `https://pkg.go.dev/<import-path>` — e.g. <https://pkg.go.dev/encoding/json/v2>, <https://pkg.go.dev/math/big>, <https://pkg.go.dev/uuid>. Do not emit an invented signature.
+2. **Confirm exact signatures** for any item marked *(verify)*, or shown without a signature, with `go doc <package>.<symbol>` or at `https://pkg.go.dev/<import-path>` — e.g. <https://pkg.go.dev/encoding/json/v2>. Do not emit an invented signature.
 
 3. **When a gotcha in §3 applies**, re-check the specific code path (timer draining, `*net.OpError` type assertions on EOF, `go tool trace` bind address, byte-exact `flate` assertions, function-pointer comparisons) rather than assuming pre-1.27 behavior.
 

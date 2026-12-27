@@ -1,19 +1,12 @@
-# Goreleaser Integration with tagpr
+# GoReleaser Integration with tagpr
 
-When using tagpr with goreleaser for Go projects, configure both tools for immutable releases.
+tagpr creates a **draft** GitHub Release with the title and notes. GoReleaser then builds the binaries, uploads them to that draft, and publishes it.
 
-## Why Immutable Releases?
-
-GitHub's immutable releases feature prevents modification of release assets after publication. Without proper configuration:
-
-- tagpr creates a release → becomes immutable immediately
-- goreleaser cannot upload binaries to an immutable release
-
-The solution: tagpr creates a **draft** release, goreleaser uploads to the draft, then publishes it.
+The draft matters when the repository uses GitHub's immutable releases: a published release accepts no more assets, so publishing has to be the last step.
 
 ## Required Configuration
 
-### 1. .tagpr Configuration
+### .tagpr
 
 ```gitconfig
 [tagpr]
@@ -23,170 +16,18 @@ The solution: tagpr creates a **draft** release, goreleaser uploads to the draft
     release = draft
 ```
 
-The `release = draft` setting is critical - it creates the GitHub Release as a draft.
+Set `versionFile = -` to use git tags only, without a version file.
 
-For `versionFile`, you can use:
-- `version.go` - A Go file containing version constant
-- `-` - Use git tags only (no version file)
+### .goreleaser.yaml
 
-### 2. .goreleaser.yaml Configuration
-
-Add to your `.goreleaser.yaml`:
-
-```yaml
-release:
-  use_existing_draft: true
-```
-
-This tells goreleaser to reuse tagpr's draft release instead of creating a new one.
-
-## Recommended: Separate Workflow Files
-
-For better maintainability, use separate workflow files:
-
-### .github/workflows/tagpr.yml
-
-```yaml
-name: tagpr
-on:
-  push:
-    branches:
-      - main
-
-jobs:
-  tagpr:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GH_PAT }}
-      - uses: Songmu/tagpr@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-```
-
-### .github/workflows/release.yml
-
-```yaml
-name: release
-on:
-  push:
-    branches:
-      - "!**"
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+"
-  workflow_dispatch: ~
-
-jobs:
-  release:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-go@v5
-        with:
-          cache-dependency-path: '**/go.sum'
-          go-version: "stable"
-
-      - uses: goreleaser/goreleaser-action@v6
-        with:
-          version: latest
-          args: release --clean
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-```
-
-Key points:
-- `branches: "!**"` prevents the workflow from running on branch pushes
-- `tags: "v[0-9]+.[0-9]+.[0-9]+"` matches semantic version tags
-- `workflow_dispatch` allows manual triggering
-- `fetch-depth: 0` is required for goreleaser to access git history
-
-### Flow Explanation
-
-1. **Push to main branch**:
-   - tagpr.yml runs
-   - Creates/updates release PR
-   - When PR is merged, tagpr creates a draft release and pushes a tag
-
-2. **Tag push** (triggered by tagpr):
-   - release.yml runs
-   - goreleaser builds binaries for multiple platforms
-   - Uploads to the existing draft release
-   - Publishes the release
-
-## Alternative: Combined Workflow
-
-If you prefer a single file:
-
-```yaml
-name: release
-on:
-  push:
-    branches:
-      - main
-    tags:
-      - "v*"
-
-jobs:
-  tagpr:
-    if: github.ref_type != 'tag'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GH_PAT }}
-      - uses: Songmu/tagpr@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-
-  goreleaser:
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
-      - uses: goreleaser/goreleaser-action@v6
-        with:
-          version: latest
-          args: release --clean
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-```
-
-## Minimal .goreleaser.yaml Example
+`use_existing_draft` (GoReleaser v2.5 or later) makes GoReleaser reuse tagpr's draft instead of creating another release.
 
 ```yaml
 version: 2
 
 builds:
-  - env:
-      - CGO_ENABLED=0
-    main: ./cmd/myapp
-
-release:
-  use_existing_draft: true
-```
-
-For more complex builds:
-
-```yaml
-version: 2
-
-before:
-  hooks:
-    - go mod tidy
-
-builds:
-  - env:
+  - main: ./cmd/myapp
+    env:
       - CGO_ENABLED=0
     goos:
       - linux
@@ -197,10 +38,10 @@ builds:
       - arm64
 
 archives:
-  - format: tar.gz
+  - formats: [tar.gz]
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
 
 checksum:
   name_template: "checksums.txt"
@@ -209,36 +50,109 @@ release:
   use_existing_draft: true
 ```
 
-## Troubleshooting
+## Recommended: One Workflow
 
-### goreleaser creates a separate release
+Run GoReleaser in the tagpr job. It needs no token besides `GITHUB_TOKEN`, and the draft always exists when GoReleaser starts.
 
-**Cause**: Missing `use_existing_draft: true` in `.goreleaser.yaml`
-
-**Solution**: Add the configuration under the `release` section
-
-### goreleaser fails with "release is immutable"
-
-**Cause**: Missing `release = draft` in `.tagpr`
-
-**Solution**: Add `release = draft` to your `.tagpr` configuration
-
-### Workflow doesn't trigger on tag push
-
-**Cause**: Using `GITHUB_TOKEN` instead of `GH_PAT`, or workflow trigger doesn't include tags
-
-**Solution**:
-1. Use `GH_PAT` (Personal Access Token) for tagpr
-2. Ensure your workflow includes:
 ```yaml
+# .github/workflows/tagpr.yml
+name: tagpr
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+jobs:
+  tagpr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: tagpr
+        uses: Songmu/tagpr@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-go@v7
+        if: steps.tagpr.outputs.tag != ''
+        with:
+          go-version-file: go.mod
+
+      - uses: goreleaser/goreleaser-action@v7
+        if: steps.tagpr.outputs.tag != ''
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ steps.tagpr.outputs.tag }}
+```
+
+`fetch-depth: 0` gives GoReleaser the full git history.
+
+## Alternative: Separate Release Workflow
+
+Choose this to give the release its own permissions, or to have the release PR's own checks run without manual approval. It has two extra requirements:
+
+- tagpr must push the tag with a token that can start other workflows. Use the tagpr workflow in [workflow-templates.md](workflow-templates.md#tagpr-with-a-github-app-token).
+- tagpr pushes the tag *before* it creates the draft, so the release workflow has to wait for the draft.
+
+```yaml
+# .github/workflows/release.yml
+name: release
 on:
   push:
     tags:
-      - "v*"
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Wait for tagpr's draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for _ in $(seq 30); do
+            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && exit 0
+            sleep 5
+          done
+          echo "no release found for $GITHUB_REF_NAME" >&2
+          exit 1
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-### Tag is pushed but release workflow doesn't run
+## Troubleshooting
 
-**Cause**: `GITHUB_TOKEN` was used in tagpr, which cannot trigger other workflows
-
-**Solution**: Create a Personal Access Token with `repo` and `workflow` permissions, add it as `GH_PAT` secret
+| Symptom | Cause | Solution |
+|---|---|---|
+| GoReleaser creates a separate release | `use_existing_draft: true` is missing, or GoReleaser started before the draft existed | Add the setting; in a separate workflow, wait for the draft as above |
+| GoReleaser fails because the release is immutable | `release = draft` is missing in `.tagpr`, so tagpr published the release at once | Set `release = draft` |
+| The tag is pushed but the separate release workflow does not run | tagpr used `GITHUB_TOKEN`, whose events do not start other workflows | Use a GitHub App token, or move to the single workflow |
